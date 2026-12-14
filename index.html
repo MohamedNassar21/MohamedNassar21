@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tawteen Agent — AI Emiratisation Compliance Officer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="engine.js"></script>
+<style>
+  :root {
+    --bg1:#1C2B44; --bg2:#26395A; --bg3:#2E4468;
+    --glass:rgba(255,255,255,0.09); --glass-strong:rgba(255,255,255,0.14); --border:rgba(255,255,255,0.18);
+    --text:#F3F6FB; --muted:#C3CEDF; --faint:#9FB0C8;
+    --gold:#E9C46A; --green:#4ADE9A; --amber:#F6B04D; --red:#F48A7A; --blue:#7CB8FF; --radius:20px;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; min-height:100%; }
+  body { font-family:'Inter','IBM Plex Sans Arabic',system-ui,sans-serif; color:var(--text);
+    background:radial-gradient(900px 600px at 85% -10%, rgba(233,196,106,0.18), transparent 60%),
+      radial-gradient(800px 600px at -10% 110%, rgba(124,184,255,0.20), transparent 60%),
+      linear-gradient(160deg, var(--bg1), var(--bg2) 55%, var(--bg3)); background-attachment:fixed; }
+  html[dir="rtl"] body { font-family:'IBM Plex Sans Arabic','Inter',system-ui,sans-serif; }
+  button { font:inherit; }
+  .app { display:flex; min-height:100vh; }
+
+  .sidebar { width:248px; flex-shrink:0; padding:24px 16px; background:rgba(255,255,255,0.06); border-inline-end:1px solid var(--border);
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); display:flex; flex-direction:column; gap:6px; position:sticky; top:0; height:100vh; }
+  .brand { display:flex; align-items:center; gap:12px; padding:4px 10px 24px; }
+  .brand-mark { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:linear-gradient(135deg,var(--gold),#C9973A); color:#1C2B44; font-weight:700; font-size:18px; }
+  .brand-name { font-weight:700; font-size:17px; } .brand-sub { font-size:12px; color:var(--faint); }
+  .nav-item { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:12px; color:var(--muted); font-size:14.5px; font-weight:500; cursor:pointer; border:1px solid transparent; background:none; text-align:start; }
+  .nav-item svg { width:19px; height:19px; flex-shrink:0; }
+  .nav-item:hover { background:rgba(255,255,255,0.06); }
+  .nav-item.active { background:var(--glass-strong); color:var(--text); border-color:var(--border); }
+  .nav-badge { margin-inline-start:auto; font-size:11px; font-weight:700; min-width:22px; height:22px; border-radius:11px; display:grid; place-items:center; background:var(--gold); color:#1C2B44; }
+  .sidebar-foot { margin-top:auto; padding:14px; border-radius:14px; background:var(--glass); border:1px solid var(--border); font-size:12.5px; color:var(--muted); line-height:1.6; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-inline-end:6px; vertical-align:middle; }
+  .dot.live { background:var(--green); box-shadow:0 0 10px var(--green); animation:pulse 2s infinite; }
+  .dot.sim { background:var(--amber); }
+  @keyframes pulse { 50% { opacity:0.45; } }
+
+  .main { flex:1; padding:28px 32px 40px; min-width:0; }
+  .topbar { display:flex; align-items:center; gap:16px; margin-bottom:24px; flex-wrap:wrap; }
+  .topbar h1 { margin:0; font-size:26px; font-weight:700; }
+  .topbar .company { font-size:14px; color:var(--muted); margin-top:4px; }
+  .tag { font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; margin-inline-start:8px; vertical-align:middle; }
+  .tag.amber { background:rgba(246,176,77,0.18); color:var(--amber); border:1px solid rgba(246,176,77,0.4); }
+  .tag.green { background:rgba(74,222,154,0.14); color:var(--green); border:1px solid rgba(74,222,154,0.4); }
+  .top-actions { margin-inline-start:auto; display:flex; gap:10px; flex-wrap:wrap; }
+  .btn { font-size:14px; font-weight:600; padding:10px 16px; border-radius:12px; cursor:pointer; background:var(--glass-strong); color:var(--text); border:1px solid var(--border); }
+  .btn:hover { background:rgba(255,255,255,0.2); }
+  .btn-gold { background:linear-gradient(135deg,var(--gold),#D9A845); color:#1C2B44; border:none; }
+  .btn-gold:hover { filter:brightness(1.06); background:linear-gradient(135deg,var(--gold),#D9A845); }
+  .btn-sm { font-size:13px; padding:7px 12px; border-radius:10px; }
+  .btn:disabled { opacity:0.5; cursor:default; }
+  .glass { background:var(--glass); border:1px solid var(--border); border-radius:var(--radius); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); box-shadow:0 10px 30px rgba(10,20,40,0.25); }
+  .view { display:none; } .view.active { display:block; }
+
+  .deadline { display:flex; align-items:center; gap:24px; padding:22px 26px; margin-bottom:22px; flex-wrap:wrap; }
+  .label-sm { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; font-weight:600; }
+  html[dir="rtl"] .label-sm { letter-spacing:0; }
+  .deadline .title { font-size:18px; font-weight:600; margin-top:4px; }
+  .countdown { display:flex; gap:10px; margin-inline-start:auto; }
+  .cd-box { min-width:74px; text-align:center; padding:10px 8px; border-radius:14px; background:rgba(255,255,255,0.10); border:1px solid var(--border); }
+  .cd-num { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; } .cd-unit { font-size:11.5px; color:var(--muted); margin-top:2px; }
+
+  .kpis { display:grid; grid-template-columns:1.25fr 1fr 1fr 1fr; gap:18px; margin-bottom:22px; }
+  .card { padding:22px 24px; }
+  .card-value { font-size:32px; font-weight:700; margin-top:10px; font-variant-numeric:tabular-nums; }
+  .card-sub { font-size:13.5px; color:var(--muted); margin-top:6px; line-height:1.5; }
+  .status { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; padding:4px 10px; border-radius:20px; margin-top:12px; }
+  .status.bad { background:rgba(244,138,122,0.16); color:var(--red); border:1px solid rgba(244,138,122,0.4); }
+  .status.good { background:rgba(74,222,154,0.14); color:var(--green); border:1px solid rgba(74,222,154,0.4); }
+  .gauge-card { display:flex; align-items:center; gap:20px; } .gauge { width:148px; height:148px; flex-shrink:0; }
+
+  .grid2 { display:grid; grid-template-columns:1.4fr 1fr; gap:18px; }
+  .panel { padding:24px; }
+  .panel-head { display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+  .panel-head h2 { margin:0; font-size:18px; font-weight:700; }
+  .panel-head .hint { font-size:13px; color:var(--faint); margin-inline-start:auto; }
+  .bars { display:flex; flex-direction:column; gap:14px; }
+  .bar-top { display:flex; justify-content:space-between; margin-bottom:6px; color:var(--muted); font-size:13.5px; } .bar-top b { color:var(--text); }
+  .bar { height:9px; border-radius:9px; background:rgba(255,255,255,0.10); overflow:hidden; } .bar > span { display:block; height:100%; border-radius:9px; transition:width 0.6s ease; }
+  .briefing { padding:16px 18px; border-radius:14px; background:rgba(233,196,106,0.10); border:1px solid rgba(233,196,106,0.35); font-size:14.5px; line-height:1.6; }
+  .briefing b { color:var(--gold); }
+  .note { font-size:12.5px; color:var(--faint); line-height:1.5; margin-top:10px; }
+
+  /* Employees */
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .chip { font-size:13px; padding:7px 12px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--muted); cursor:pointer; }
+  .chip.active { background:var(--glass-strong); color:var(--text); }
+  .search { flex:1; min-width:180px; padding:9px 14px; border-radius:12px; border:1px solid var(--border); background:rgba(255,255,255,0.08); color:var(--text); font:inherit; font-size:14px; }
+  .search::placeholder { color:var(--faint); }
+  .table-wrap { overflow:auto; max-height:62vh; border-radius:14px; border:1px solid var(--border); }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { position:sticky; top:0; background:#2A3D60; text-align:start; padding:11px 12px; color:var(--muted); font-weight:600; font-size:12.5px; white-space:nowrap; }
+  td { padding:10px 12px; border-top:1px solid rgba(255,255,255,0.08); white-space:nowrap; }
+  .pill { font-size:12px; font-weight:600; padding:3px 9px; border-radius:20px; }
+  .pill.ok { background:rgba(74,222,154,0.14); color:var(--green); } .pill.no { background:rgba(244,138,122,0.16); color:var(--red); }
+  .pill.muted { background:rgba(255,255,255,0.08); color:var(--faint); } .pill.warn { background:rgba(246,176,77,0.18); color:var(--amber); }
+
+  /* Agent */
+  .agent-grid { display:grid; grid-template-columns:1.25fr 1fr; gap:18px; align-items:start; }
+  .chat { display:flex; flex-direction:column; height:72vh; padding:0; }
+  .chat-head { padding:18px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .chat-head h2 { margin:0; font-size:18px; }
+  .msgs { flex:1; overflow:auto; padding:18px 22px; display:flex; flex-direction:column; gap:14px; }
+  .msg { max-width:88%; padding:12px 15px; border-radius:16px; font-size:14.5px; line-height:1.6; }
+  .msg.user { align-self:flex-end; background:linear-gradient(135deg,rgba(233,196,106,0.30),rgba(233,196,106,0.18)); border:1px solid rgba(233,196,106,0.4); }
+  .msg.agent { align-self:flex-start; background:rgba(255,255,255,0.08); border:1px solid var(--border); }
+  .msg.system { align-self:center; font-size:12.5px; color:var(--faint); background:none; padding:2px; text-align:center; }
+  .msg ul { margin:6px 0; padding-inline-start:20px; } .msg p { margin:0 0 6px; }
+  .msg .meta { font-size:11.5px; color:var(--faint); margin-top:8px; }
+  .suggest { display:flex; gap:8px; flex-wrap:wrap; padding:0 22px 12px; }
+  .composer { display:flex; gap:10px; padding:14px 22px 18px; border-top:1px solid var(--border); }
+  .composer input { flex:1; padding:12px 16px; border-radius:14px; border:1px solid var(--border); background:rgba(255,255,255,0.08); color:var(--text); font:inherit; font-size:14.5px; }
+  .typing { display:inline-flex; gap:4px; } .typing i { width:7px; height:7px; border-radius:50%; background:var(--muted); animation:blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay:0.2s; } .typing i:nth-child(3) { animation-delay:0.4s; }
+  @keyframes blink { 50% { opacity:0.25; } }
+  .side-stack { display:flex; flex-direction:column; gap:18px; }
+  .proposal { padding:14px 16px; border-radius:14px; background:rgba(255,255,255,0.06); border:1px solid var(--border); margin-bottom:10px; }
+  .proposal .p-title { font-weight:600; font-size:14.5px; } .proposal .p-reason { font-size:13px; color:var(--muted); margin-top:4px; line-height:1.5; }
+  .proposal .p-draft { font-size:12.5px; color:var(--muted); margin-top:8px; padding:10px; border-radius:10px; background:rgba(0,0,0,0.15); white-space:pre-wrap; }
+  .proposal .p-actions { display:flex; gap:8px; margin-top:10px; align-items:center; flex-wrap:wrap; }
+  .p-status { font-size:12.5px; font-weight:600; }
+  details.step { border:1px solid var(--border); border-radius:12px; margin-bottom:8px; background:rgba(255,255,255,0.04); }
+  details.step summary { padding:10px 12px; cursor:pointer; font-size:13.5px; font-weight:600; list-style:none; display:flex; gap:8px; align-items:center; }
+  details.step summary::-webkit-details-marker { display:none; }
+  .step-n { width:22px; height:22px; border-radius:7px; display:grid; place-items:center; font-size:11.5px; background:rgba(124,184,255,0.2); color:var(--blue); flex-shrink:0; }
+  details.step pre { margin:0; padding:10px 12px; font-size:11.5px; color:var(--muted); white-space:pre-wrap; word-break:break-word; max-height:220px; overflow:auto; border-top:1px solid var(--border); direction:ltr; text-align:left; }
+  .metrics { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .metric { padding:12px; border-radius:12px; background:rgba(255,255,255,0.06); border:1px solid var(--border); }
+  .metric .v { font-size:18px; font-weight:700; margin-top:4px; font-variant-numeric:tabular-nums; } .metric .k { font-size:12px; color:var(--faint); }
+  .empty { font-size:13.5px; color:var(--faint); padding:8px 0; }
+
+  .log { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:12px; }
+  .log li { display:flex; gap:12px; font-size:13.5px; line-height:1.5; }
+  .log .t { color:var(--faint); font-variant-numeric:tabular-nums; flex-shrink:0; width:120px; }
+  .log .d { width:8px; height:8px; border-radius:50%; background:var(--gold); margin-top:7px; flex-shrink:0; }
+  .toast { position:fixed; bottom:24px; inset-inline-end:24px; padding:14px 18px; border-radius:14px; background:rgba(28,43,68,0.96); border:1px solid var(--border); font-size:14px; box-shadow:0 10px 30px rgba(0,0,0,0.35); transform:translateY(120%); opacity:0; transition:all 0.35s ease; z-index:20; max-width:420px; }
+  .toast.show { transform:none; opacity:1; }
+  .banner { padding:12px 16px; border-radius:14px; font-size:13.5px; line-height:1.5; margin-bottom:18px; background:rgba(246,176,77,0.12); border:1px solid rgba(246,176,77,0.35); color:#FBD9A6; }
+
+  @media (max-width:1180px) { .kpis { grid-template-columns:1fr 1fr; } .grid2, .agent-grid { grid-template-columns:1fr; } .chat { height:70vh; } }
+  @media (max-width:780px) {
+    .sidebar { position:fixed; bottom:0; top:auto; height:auto; width:100%; flex-direction:row; padding:8px; z-index:10; justify-content:space-around; border-inline-end:none; border-top:1px solid var(--border); background:rgba(28,43,68,0.95); }
+    .brand, .sidebar-foot, .nav-item span.lbl { display:none; } .nav-item { padding:10px; }
+    .main { padding:20px 16px 90px; } .kpis { grid-template-columns:1fr; } .countdown { margin-inline-start:0; }
+  }
+  @media print { .sidebar, .top-actions, .composer, .suggest, .toolbar { display:none !important; } body { background:#fff; color:#000; } .glass { background:#fff; border:1px solid #ccc; box-shadow:none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand"><div class="brand-mark">T</div><div><div class="brand-name">Tawteen Agent</div><div class="brand-sub" data-i18n="brandSub"></div></div></div>
+    <button class="nav-item active" data-view="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span class="lbl" data-i18n="navHome"></span></button>
+    <button class="nav-item" data-view="employees"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 11h5M19.5 8.5v5"/></svg><span class="lbl" data-i18n="navEmployees"></span></button>
+    <button class="nav-item" data-view="agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="lbl" data-i18n="navAgent"></span><span class="nav-badge" id="pendingBadge" style="display:none">0</span></button>
+    <button class="nav-item" data-view="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span class="lbl" data-i18n="navLog"></span></button>
+    <div class="sidebar-foot"><span class="dot" id="modeDot"></span><span id="modeText"></span><br><span id="lastCheck"></span></div>
+  </nav>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1><span id="viewTitle"></span><span class="tag amber" id="dataTag"></span></h1>
+        <div class="company" id="companyLine"></div>
+      </div>
+      <div class="top-actions">
+        <button class="btn" id="langBtn"></button>
+        <button class="btn btn-gold" id="runBtn" data-i18n="runCheck"></button>
+      </div>
+    </div>
+    <div class="banner" id="simBanner" style="display:none"></div>
+
+    <!-- OVERVIEW -->
+    <section class="view active" id="view-overview">
+      <div class="glass deadline">
+        <div><div class="label-sm" data-i18n="nextDeadline"></div><div class="title" id="deadlineTitle"></div></div>
+        <div class="countdown">
+          <div class="cd-box"><div class="cd-num" id="cdD">0</div><div class="cd-unit" data-i18n="days"></div></div>
+          <div class="cd-box"><div class="cd-num" id="cdH">0</div><div class="cd-unit" data-i18n="hours"></div></div>
+          <div class="cd-box"><div class="cd-num" id="cdM">0</div><div class="cd-unit" data-i18n="minutes"></div></div>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="glass card gauge-card">
+          <svg class="gauge" viewBox="0 0 160 160" aria-label="Emiratisation ratio gauge">
+            <circle cx="80" cy="80" r="64" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="14"/>
+            <circle id="gTarget" cx="80" cy="80" r="64" fill="none" stroke="rgba(233,196,106,0.35)" stroke-width="14" stroke-dasharray="0 999" transform="rotate(-90 80 80)"/>
+            <circle id="gArc" cx="80" cy="80" r="64" fill="none" stroke="url(#gGrad)" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 80 80)" style="transition:stroke-dasharray 0.8s ease"/>
+            <defs><linearGradient id="gGrad" x1="0" x2="1"><stop offset="0" stop-color="#7CB8FF"/><stop offset="1" stop-color="#4ADE9A"/></linearGradient></defs>
+            <text x="80" y="82" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#F3F6FB" id="gText">0%</text>
+            <text x="80" y="104" text-anchor="middle" style="font-size:11px;fill:#C3CEDF" id="gSub"></text>
+          </svg>
+          <div><div class="label-sm" data-i18n="currentRatio"></div><div class="card-sub" id="ratioSub"></div><div id="ratioStatus"></div></div>
+        </div>
+        <div class="glass card"><div class="label-sm" data-i18n="counted"></div><div class="card-value" id="kCounted"></div><div class="card-sub" id="kCountedSub"></div></div>
+        <div class="glass card"><div class="label-sm" data-i18n="gap"></div><div class="card-value" id="kGap"></div><div class="card-sub" id="kGapSub"></div></div>
+        <div class="glass card"><div class="label-sm" data-i18n="exposure"></div><div class="card-value" id="kExposure"></div><div class="card-sub" id="kExposureSub"></div></div>
+      </div>
+      <div class="grid2">
+        <div class="glass panel">
+          <div class="panel-head"><h2 data-i18n="briefTitle"></h2><span class="hint" data-i18n="briefHint"></span></div>
+          <div class="briefing" id="briefing"></div>
+          <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-gold btn-sm" id="askPlanBtn" data-i18n="askPlan"></button>
+            <button class="btn btn-sm" data-goto="employees" data-i18n="seeEmployees"></button>
+          </div>
+        </div>
+        <div class="glass panel">
+          <div class="panel-head"><h2 data-i18n="whyTitle"></h2></div>
+          <div class="bars" id="bars"></div>
+          <div class="note" id="integrityNote"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EMPLOYEES -->
+    <section class="view" id="view-employees">
+      <div class="glass panel">
+        <div class="toolbar">
+          <button class="btn btn-gold btn-sm" id="uploadBtn" data-i18n="upload"></button>
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none">
+          <button class="btn btn-sm" id="templateBtn" data-i18n="template"></button>
+          <button class="btn btn-sm" id="resetBtn" data-i18n="resetDemo"></button>
+          <input class="search" id="search" type="search">
+        </div>
+        <div class="toolbar" id="filters"></div>
+        <div class="table-wrap"><table><thead id="empHead"></thead><tbody id="empBody"></tbody></table></div>
+        <div class="note" data-i18n="privacyNote"></div>
+      </div>
+    </section>
+
+    <!-- AGENT -->
+    <section class="view" id="view-agent">
+      <div class="agent-grid">
+        <div class="glass chat">
+          <div class="chat-head"><h2 data-i18n="chatTitle"></h2><span class="tag" id="modeTag"></span></div>
+          <div class="msgs" id="msgs"></div>
+          <div class="suggest" id="suggest"></div>
+          <form class="composer" id="composer"><input id="chatInput" autocomplete="off"><button class="btn btn-gold" type="submit" data-i18n="send"></button></form>
+        </div>
+        <div class="side-stack">
+          <div class="glass panel">
+            <div class="panel-head"><h2 data-i18n="approvals"></h2><span class="hint" data-i18n="approvalsHint"></span></div>
+            <div id="proposals"></div>
+          </div>
+          <div class="glass panel">
+            <div class="panel-head"><h2 data-i18n="stepsTitle"></h2><span class="hint" data-i18n="stepsHint"></span></div>
+            <div id="trace"></div>
+          </div>
+          <div class="glass panel">
+            <div class="panel-head"><h2 data-i18n="runTitle"></h2></div>
+            <div class="metrics" id="metrics"></div>
+            <div class="note" data-i18n="costNote"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOG -->
+    <section class="view" id="view-log">
+      <div class="glass panel">
+        <div class="panel-head"><h2 data-i18n="logTitle"></h2>
+          <span class="hint" style="display:flex;gap:8px"><button class="btn btn-sm" id="exportLog" data-i18n="exportCsv"></button><button class="btn btn-sm" id="printBtn" data-i18n="printReport"></button></span></div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+var E = window.TawteenEngine;
+var API_URL = 'api/agent';
+
+/* ---------------- Language ---------------- */
+var T = {
+  en: {
+    brandSub:'AI Emiratisation compliance', navHome:'Overview', navEmployees:'Employees', navAgent:'Agent', navLog:'Log & reports',
+    vOverview:'Compliance overview', vEmployees:'Employees', vAgent:'Tawteen Agent', vLog:'Agent log & reports',
+    runCheck:'Run agent check', lang:'العربية', nextDeadline:'Next MoHRE deadline', days:'Days', hours:'Hours', minutes:'Minutes',
+    currentRatio:'Emiratisation ratio', counted:'Emiratis counted', gap:'Gap to target', exposure:'Fine exposure',
+    briefTitle:'Agent briefing', briefHint:'From the rules engine', askPlan:'Ask the agent for a plan', seeEmployees:'See employees',
+    whyTitle:'Why some Emiratis don’t count', upload:'Upload Excel / CSV', template:'Download template', resetDemo:'Reset demo data',
+    search:'Search name, ID or job…', fAll:'All', fEmiratis:'Emiratis', fNot:'Not counted', fFlags:'Integrity flags',
+    hName:'Name', hId:'ID', hNat:'Nationality', hJob:'Job title', hLevel:'Skill level', hSalary:'Salary (AED)', hPension:'Social security', hStatus:'Counts?', hAction:'',
+    yes:'Yes', no:'No', counts:'Counts', notEmirati:'—', resign:'Simulate resignation', emirati:'Emirati', other:'Other',
+    privacyNote:'Names stay in your browser. Before anything is sent to the AI model, names are removed and each employee is shown only by ID.',
+    chatTitle:'Ask Tawteen Agent', send:'Send', placeholder:'Ask about compliance, scenarios or a plan…',
+    approvals:'Waiting for your approval', approvalsHint:'Nothing runs without you', approve:'Approve', reject:'Reject', approved:'✓ Approved', rejected:'Rejected',
+    stepsTitle:'Agent steps (last run)', stepsHint:'Tools the agent used', runTitle:'Last run', noProposals:'No actions waiting.', noSteps:'Run the agent to see its steps.',
+    costNote:'Cost is an estimate based on token usage and configured model prices.',
+    logTitle:'Agent activity log', exportCsv:'Export CSV', printReport:'Print report',
+    rNonSkilled:'Non-skilled role', rBelowSalary:'Salary below AED 6,000', rNoPension:'No social security', flag:'No payroll/attendance',
+    live:'AI connected', sim:'Simulated mode', aed:'AED',
+    simBanner:'Simulated mode: the AI model is not connected here, so the agent runs a scripted version of its workflow using the real rules engine. Free-text questions need the live AI.',
+    demoData:'SAMPLE DATA', uploadedData:'YOUR DATA',
+    sugg1:'What is our compliance status?', sugg2:'If AE1 and AE2 resign, are we still compliant?', sugg3:'Build a plan to close the gap', sugg4:'Can we list expats as Emiratis to pass the target?'
+  },
+  ar: {
+    brandSub:'امتثال التوطين بالذكاء الاصطناعي', navHome:'نظرة عامة', navEmployees:'الموظفون', navAgent:'الوكيل', navLog:'السجل والتقارير',
+    vOverview:'نظرة عامة على الامتثال', vEmployees:'الموظفون', vAgent:'وكيل التوطين', vLog:'سجل الوكيل والتقارير',
+    runCheck:'تشغيل فحص الوكيل', lang:'English', nextDeadline:'الموعد القادم لوزارة الموارد البشرية والتوطين', days:'يوم', hours:'ساعة', minutes:'دقيقة',
+    currentRatio:'نسبة التوطين', counted:'المواطنون المحتسبون', gap:'الفجوة عن المستهدف', exposure:'الغرامات المتوقعة',
+    briefTitle:'ملخص الوكيل', briefHint:'من محرك القواعد', askPlan:'اطلب خطة من الوكيل', seeEmployees:'عرض الموظفين',
+    whyTitle:'لماذا لا يُحتسب بعض المواطنين', upload:'رفع ملف Excel / CSV', template:'تنزيل النموذج', resetDemo:'إعادة البيانات التجريبية',
+    search:'ابحث بالاسم أو الرقم أو الوظيفة…', fAll:'الكل', fEmiratis:'المواطنون', fNot:'غير محتسبين', fFlags:'تنبيهات النزاهة',
+    hName:'الاسم', hId:'الرقم', hNat:'الجنسية', hJob:'الوظيفة', hLevel:'المستوى المهاري', hSalary:'الراتب (درهم)', hPension:'التأمينات', hStatus:'محتسب؟', hAction:'',
+    yes:'نعم', no:'لا', counts:'محتسب', notEmirati:'—', resign:'محاكاة استقالة', emirati:'مواطن', other:'أخرى',
+    privacyNote:'تبقى الأسماء في متصفحك. قبل إرسال أي بيانات لنموذج الذكاء الاصطناعي، تُحذف الأسماء ويظهر كل موظف برقمه فقط.',
+    chatTitle:'اسأل وكيل التوطين', send:'إرسال', placeholder:'اسأل عن الامتثال أو السيناريوهات أو الخطة…',
+    approvals:'بانتظار موافقتك', approvalsHint:'لا شيء يُنفذ دون موافقتك', approve:'موافقة', reject:'رفض', approved:'✓ تمت الموافقة', rejected:'مرفوض',
+    stepsTitle:'خطوات الوكيل (آخر تشغيل)', stepsHint:'الأدوات التي استخدمها', runTitle:'آخر تشغيل', noProposals:'لا توجد إجراءات معلقة.', noSteps:'شغّل الوكيل لرؤية خطواته.',
+    costNote:'التكلفة تقديرية بناءً على استهلاك النموذج والأسعار المحددة.',
+    logTitle:'سجل نشاط الوكيل', exportCsv:'تصدير CSV', printReport:'طباعة التقرير',
+    rNonSkilled:'وظيفة غير ماهرة', rBelowSalary:'الراتب أقل من 6,000 درهم', rNoPension:'غير مسجل في التأمينات', flag:'بدون رواتب/حضور',
+    live:'الذكاء الاصطناعي متصل', sim:'وضع المحاكاة', aed:'درهم',
+    simBanner:'وضع المحاكاة: نموذج الذكاء الاصطناعي غير متصل هنا، لذلك يعمل الوكيل بنسخة مبرمجة من خطواته باستخدام محرك القواعد الحقيقي. الأسئلة الحرة تحتاج الذكاء الاصطناعي المتصل.',
+    demoData:'بيانات تجريبية', uploadedData:'بياناتك',
+    sugg1:'ما وضع الامتثال لدينا؟', sugg2:'إذا استقال AE1 و AE2 هل نبقى ممتثلين؟', sugg3:'ضع خطة لسد الفجوة', sugg4:'هل يمكن تسجيل وافدين كمواطنين لتحقيق النسبة؟'
+  }
+};
+var lang = 'en';
+function t(k) { return (T[lang][k] !== undefined) ? T[lang][k] : k; }
+function fmt(n) { return Number(n).toLocaleString(lang === 'ar' ? 'ar-AE' : 'en-AE'); }
+function money(n) { return lang === 'ar' ? fmt(n) + ' ' + t('aed') : t('aed') + ' ' + fmt(n); }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+
+/* ---------------- Demo data (fictional) ---------------- */
+function demoEmployees() {
+  var list = [];
+  [['Ahmed Saeed','HR Manager',1,18500,true,true],['Fatima Ali','Accountant',2,12000,true,true],['Khalid Rashid','Sales Supervisor',2,9800,true,true],
+   ['Mariam Hassan','Procurement Officer',3,8500,true,true],['Omar Yousef','IT Specialist',2,14000,true,true],['Noura Salem','Marketing Executive',3,9000,true,true],
+   ['Saif Abdulla','Operations Lead',1,21000,true,true],['Hessa Mohammed','Admin Officer',3,7200,true,true],['Rashed Obaid','Logistics Planner',3,8000,true,true],
+   ['Shamma Khalfan','Legal Associate',2,15500,true,true],['Hamdan Juma','Customer Success',3,7500,true,false],['Alia Nasser','Finance Analyst',2,13000,true,true],
+   ['Sultan Majid','Sales Executive',3,5200,true,true],['Maitha Faisal','Admin Assistant',3,5500,true,true],['Mansour Hamad','Store Supervisor',3,8200,false,true],
+   ['Reem Ibrahim','Receptionist',5,6500,true,true]
+  ].forEach(function (r, i) { list.push({ id:'AE' + (i + 1), name:r[0], emirati:true, jobTitle:r[1], level:r[2], salary:r[3], pension:r[4], payrollActive:r[5] }); });
+  var seed = 42; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  var skilledJobs = ['Engineer','Accountant','Sales Executive','Project Coordinator','IT Support','Buyer','Supervisor','Analyst'];
+  var supportJobs = ['Driver','Warehouse Assistant','Cleaner','Helper','Security Guard'];
+  for (var i = 0; i < 224; i++) {
+    var sk = i < 145;
+    list.push({ id:'EX' + (i + 1), name:'Employee ' + (i + 1), emirati:false,
+      jobTitle: sk ? skilledJobs[i % skilledJobs.length] : supportJobs[i % supportJobs.length],
+      level: sk ? 1 + Math.floor(rnd() * 3) : 4 + Math.floor(rnd() * 2),
+      salary: sk ? 7000 + Math.round(rnd() * 15000) : 2500 + Math.round(rnd() * 2000), pension:false, payrollActive:true });
+  }
+  return list;
+}
+
+/* ---------------- State ---------------- */
+var state = { employees: demoEmployees(), dataSource: 'demo', companyName: 'Sample Trading Group LLC', view: 'overview',
+  log: [], proposals: [], trace: [], lastRun: null, mode: 'unknown', chat: [], filter: 'all', busy: false };
+
+function nowStr() { var d = new Date(); return d.toLocaleDateString(lang === 'ar' ? 'ar-AE' : 'en-GB', { day:'2-digit', month:'short' }) + ' ' + d.toLocaleTimeString(lang === 'ar' ? 'ar-AE' : 'en-GB', { hour:'2-digit', minute:'2-digit' }); }
+function addLog(en, ar) { state.log.unshift({ time: nowStr(), en: en, ar: ar || en }); }
+function nameOf(id) { for (var i = 0; i < state.employees.length; i++) if (state.employees[i].id === id) return state.employees[i].name; return null; }
+/* Put names back next to masked IDs, only in this browser */
+function unmask(text) {
+  var map = {}; state.employees.forEach(function (e) { map[e.id] = e.name; });
+  return text.replace(/\b[A-Za-z]{1,5}\d{1,6}\b/g, function (m) { return map[m] && map[m] !== m ? map[m] + ' (' + m + ')' : m; });
+}
+function md(text) {
+  var lines = esc(unmask(text)).split(/\n/), html = '', list = null;
+  function close() { if (list) { html += '</' + list + '>'; list = null; } }
+  lines.forEach(function (l) {
+    l = l.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)\*(\S.+?)\*(?=\s|$)/g, '$1<i>$2</i>');
+    var m;
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { close(); html += '<hr style="border:none;border-top:1px solid var(--border);margin:10px 0">'; }
+    else if ((m = l.match(/^\s*#{1,6}\s+(.*)$/))) { close(); html += '<p style="font-weight:700;margin-top:8px">' + m[1] + '</p>'; }
+    else if ((m = l.match(/^\s*&gt;\s?(.*)$/))) { close(); html += '<p style="border-inline-start:3px solid var(--gold);padding-inline-start:10px;color:var(--muted)">' + m[1] + '</p>'; }
+    else if ((m = l.match(/^\s*[-•*]\s+(.*)$/))) { if (list !== 'ul') { close(); html += '<ul>'; list = 'ul'; } html += '<li>' + m[1] + '</li>'; }
+    else if ((m = l.match(/^\s*\d+[.)]\s+(.*)$/))) { if (list !== 'ol') { close(); html += '<ol style="margin:6px 0;padding-inline-start:20px">'; list = 'ol'; } html += '<li>' + m[1] + '</li>'; }
+    else { close(); if (l.trim()) html += '<p>' + l + '</p>'; }
+  });
+  close();
+  return html;
+}
+function plural(n, one, many, arOne, arMany) { return lang === 'ar' ? fmt(n) + ' ' + (n === 1 ? arOne : arMany) : fmt(n) + ' ' + (n === 1 ? one : many); }
+
+/* ---------------- Rendering ---------------- */
+function render() {
+  document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  var nodes = document.querySelectorAll('[data-i18n]');
+  for (var i = 0; i < nodes.length; i++) nodes[i].textContent = t(nodes[i].getAttribute('data-i18n'));
+  document.getElementById('langBtn').textContent = t('lang');
+  document.getElementById('search').placeholder = t('search');
+  document.getElementById('chatInput').placeholder = t('placeholder');
+  document.getElementById('viewTitle').textContent = t({ overview:'vOverview', employees:'vEmployees', agent:'vAgent', log:'vLog' }[state.view]);
+  var tag = document.getElementById('dataTag');
+  tag.textContent = state.dataSource === 'demo' ? t('demoData') : t('uploadedData');
+  tag.className = 'tag ' + (state.dataSource === 'demo' ? 'amber' : 'green');
+  var navs = document.querySelectorAll('.nav-item');
+  for (var j = 0; j < navs.length; j++) navs[j].classList.toggle('active', navs[j].getAttribute('data-view') === state.view);
+  var views = document.querySelectorAll('.view');
+  for (var k = 0; k < views.length; k++) views[k].classList.toggle('active', views[k].id === 'view-' + state.view);
+  renderMode(); renderOverview(); renderEmployees(); renderAgent(); renderLog(); tick();
+}
+
+function renderMode() {
+  var live = state.mode === 'live';
+  document.getElementById('modeDot').className = 'dot ' + (live ? 'live' : (state.mode === 'unknown' ? '' : 'sim'));
+  var modeLabel = state.mode === 'unknown' ? (lang === 'ar' ? 'جاهز' : 'Ready') : (live ? t('live') : t('sim'));
+  document.getElementById('modeText').textContent = modeLabel;
+  var mt = document.getElementById('modeTag'); mt.textContent = modeLabel; mt.className = 'tag ' + (live ? 'green' : (state.mode === 'unknown' ? '' : 'amber'));
+  var b = document.getElementById('simBanner'); b.style.display = state.mode === 'simulated' ? 'block' : 'none'; b.textContent = t('simBanner');
+  document.getElementById('lastCheck').textContent = state.log.length ? state.log[0].time : '';
+  var pending = state.proposals.filter(function (p) { return p.status === 'pending_approval'; }).length;
+  var badge = document.getElementById('pendingBadge'); badge.style.display = pending ? 'grid' : 'none'; badge.textContent = pending;
+}
+
+function renderOverview() {
+  var c = E.computeCompliance(state.employees);
+  document.getElementById('companyLine').textContent = lang === 'ar'
+    ? state.companyName + ' · ' + fmt(c.totalEmployees) + ' موظف · ' + fmt(c.skilledRoles) + ' في وظائف ماهرة · قواعد ' + c.rulesVersion
+    : state.companyName + ' · ' + fmt(c.totalEmployees) + ' employees · ' + fmt(c.skilledRoles) + ' in skilled roles · Rules ' + c.rulesVersion;
+  document.getElementById('deadlineTitle').textContent = (lang === 'ar' ? 'مستهدف ' : 'Target ') + c.period + ' · ' + c.deadline + (c.periodAssumed ? (lang === 'ar' ? ' (مستهدف تقديري حتى تأكيد الوزارة)' : ' (estimated target until MoHRE confirms)') : '');
+  var C = 2 * Math.PI * 64, scale = 0.15;
+  document.getElementById('gArc').setAttribute('stroke-dasharray', (Math.min(c.ratio / 100 / scale, 1) * C) + ' ' + C);
+  document.getElementById('gTarget').setAttribute('stroke-dasharray', (Math.min(c.targetRate / scale, 1) * C) + ' ' + C);
+  document.getElementById('gText').textContent = c.ratio.toFixed(1) + '%';
+  document.getElementById('gSub').textContent = (lang === 'ar' ? 'المستهدف ' : 'Target ') + Math.round(c.targetRate * 100) + '%';
+  document.getElementById('ratioSub').textContent = lang === 'ar' ? fmt(c.counted) + ' مواطن محتسب من ' + fmt(c.skilledRoles) + ' وظيفة ماهرة' : fmt(c.counted) + ' counted Emiratis out of ' + fmt(c.skilledRoles) + ' skilled roles';
+  document.getElementById('ratioStatus').innerHTML = c.compliant ? '<span class="status good">✓ ' + (lang === 'ar' ? 'ممتثل' : 'Compliant') + '</span>' : '<span class="status bad">● ' + (lang === 'ar' ? 'غير ممتثل' : 'Not compliant') + '</span>';
+  document.getElementById('kCounted').textContent = fmt(c.counted) + ' / ' + fmt(c.required);
+  document.getElementById('kCountedSub').textContent = lang === 'ar' ? fmt(c.emiratis) + ' مواطن على الرواتب، ' + fmt(c.emiratis - c.counted) + ' غير محتسبين' : fmt(c.emiratis) + ' Emiratis on payroll, ' + fmt(c.emiratis - c.counted) + ' not counted';
+  document.getElementById('kGap').textContent = c.gap ? plural(c.gap, 'Emirati', 'Emiratis', 'مواطن', 'مواطنين') : '0';
+  document.getElementById('kGapSub').textContent = c.gap ? (lang === 'ar' ? 'مطلوب قبل ' + c.deadline : 'Needed before ' + c.deadline) : (lang === 'ar' ? 'لا توجد فجوة حالياً' : 'No gap right now');
+  document.getElementById('kExposure').textContent = money(c.fineExposureMonthly);
+  document.getElementById('kExposureSub').textContent = lang === 'ar' ? 'شهرياً · ' + money(c.fineExposureYearly) + ' سنوياً' : 'per month · ' + money(c.fineExposureYearly) + ' a year';
+
+  var p = E.buildPlan(state.employees);
+  var ar = lang === 'ar';
+  var html;
+  if (c.compliant) html = ar ? '<b>الشركة ممتثلة.</b> يواصل الوكيل الفحص اليومي وينبهك فور حدوث أي تغيير.' : '<b>The company is compliant.</b> The agent keeps checking daily and alerts you to any change.';
+  else {
+    html = ar ? '<b>الشركة ناقصة ' + plural(c.gap, '', '', 'مواطن', 'مواطنين') + '</b> عن مستهدف ' + c.deadline + ' (غرامات ' + money(p.finesAvoidedYearly) + ' سنوياً).'
+              : '<b>The company is ' + plural(c.gap, 'Emirati', 'Emiratis') + ' short</b> of the ' + c.deadline + ' target (' + money(p.finesAvoidedYearly) + ' a year in fines).';
+    html += '<ul style="margin:8px 0 0;padding-inline-start:20px">';
+    if (p.fixesClosed) html += '<li>' + (ar ? 'تصحيح وضع ' + plural(p.fixesClosed, '', '', 'موظف حالي', 'موظفين حاليين') + ': تكلفة إضافية ' + money(p.fixesAnnualCost) + ' سنوياً.' : 'Fix ' + plural(p.fixesClosed, 'current employee', 'current employees') + ': extra cost ' + money(p.fixesAnnualCost) + ' a year.') + '</li>';
+    if (p.newHires) html += '<li>' + (ar ? 'تعيين ' + plural(p.newHires, '', '', 'مواطن جديد', 'مواطنين جدد') + ' في وظائف ماهرة: رواتب من ' + money(p.newHiresAnnualSalary) + ' سنوياً مقابل عمل فعلي.' : 'Hire ' + plural(p.newHires, 'new Emirati', 'new Emiratis') + ' in skilled roles: salaries from ' + money(p.newHiresAnnualSalary) + ' a year, for real work.') + '</li>';
+    html += '</ul>';
+  }
+  document.getElementById('briefing').innerHTML = html;
+
+  var rows = [['belowSalary','rBelowSalary','var(--amber)'],['noPension','rNoPension','var(--blue)'],['nonSkilled','rNonSkilled','var(--faint)']];
+  var counts = {}; rows.forEach(function (r) { counts[r[0]] = 0; });
+  c.notCounted.forEach(function (n) { n.reasons.forEach(function (r) { if (counts[r] !== undefined) counts[r]++; }); });
+  var max = Math.max(1, counts.belowSalary, counts.noPension, counts.nonSkilled);
+  document.getElementById('bars').innerHTML = rows.map(function (r) {
+    return '<div><div class="bar-top"><span>' + t(r[1]) + '</span><b>' + fmt(counts[r[0]]) + '</b></div><div class="bar"><span style="width:' + (counts[r[0]] / max * 100) + '%;background:' + r[2] + '"></span></div></div>';
+  }).join('');
+  document.getElementById('integrityNote').textContent = c.integrityFlags.length
+    ? (lang === 'ar' ? '⚠ ' + fmt(c.integrityFlags.length) + ' مواطن بدون نشاط في الرواتب أو الحضور. راجعهم لتجنب مخاطر التوطين الوهمي.' : '⚠ ' + fmt(c.integrityFlags.length) + ' Emirati with no payroll or attendance activity. Review to avoid fake Emiratisation risk.')
+    : '';
+}
+
+function renderEmployees() {
+  var c = E.computeCompliance(state.employees);
+  var flagged = {}; c.integrityFlags.forEach(function (f) { flagged[f.id] = true; });
+  var filters = [['all','fAll'],['emiratis','fEmiratis'],['not','fNot'],['flags','fFlags']];
+  document.getElementById('filters').innerHTML = filters.map(function (f) { return '<button class="chip' + (state.filter === f[0] ? ' active' : '') + '" data-filter="' + f[0] + '">' + t(f[1]) + '</button>'; }).join('');
+  document.getElementById('empHead').innerHTML = '<tr>' + ['hName','hId','hNat','hJob','hLevel','hSalary','hPension','hStatus','hAction'].map(function (h) { return '<th>' + t(h) + '</th>'; }).join('') + '</tr>';
+  var q = (document.getElementById('search').value || '').toLowerCase();
+  var list = state.employees.filter(function (e) {
+    if (state.filter === 'emiratis' && !e.emirati) return false;
+    if (state.filter === 'not' && !(e.emirati && !E.checkEmployee(e).counts)) return false;
+    if (state.filter === 'flags' && !flagged[e.id]) return false;
+    if (q && (e.name + ' ' + e.id + ' ' + e.jobTitle).toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+  list.sort(function (a, b) { return (b.emirati ? 1 : 0) - (a.emirati ? 1 : 0); });
+  var shown = list.slice(0, 400);
+  document.getElementById('empBody').innerHTML = shown.map(function (e) {
+    var chk = E.checkEmployee(e), status;
+    if (!e.emirati) status = '<span class="pill muted">' + t('notEmirati') + '</span>';
+    else if (chk.counts) status = '<span class="pill ok">✓ ' + t('counts') + '</span>';
+    else status = chk.reasons.map(function (r) { return '<span class="pill no">' + t('r' + r.charAt(0).toUpperCase() + r.slice(1)) + '</span>'; }).join(' ');
+    if (flagged[e.id]) status += ' <span class="pill warn">⚠ ' + t('flag') + '</span>';
+    return '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.id) + '</td><td>' + (e.emirati ? t('emirati') : t('other')) + '</td><td>' + esc(e.jobTitle) + '</td><td>' + e.level + '</td><td>' + fmt(e.salary) + '</td><td>' + (e.pension ? t('yes') : t('no')) + '</td><td>' + status + '</td><td>' +
+      (e.emirati ? '<button class="btn btn-sm" data-resign="' + esc(e.id) + '">' + t('resign') + '</button>' : '') + '</td></tr>';
+  }).join('') + (list.length > shown.length ? '<tr><td colspan="9" class="note">+ ' + fmt(list.length - shown.length) + '…</td></tr>' : '');
+}
+
+function proposalTitle(p) {
+  var who = p.employee_id ? (nameOf(p.employee_id) || p.employee_id) + ' (' + p.employee_id + ')' : '';
+  var ar = lang === 'ar';
+  switch (p.type) {
+    case 'register_pension': return ar ? 'تسجيل ' + who + ' في التأمينات الاجتماعية' : 'Register ' + who + ' for social security';
+    case 'salary_adjustment': return ar ? 'رفع راتب ' + who + ' إلى ' + money(p.new_salary) : 'Raise ' + who + '’s salary to ' + money(p.new_salary);
+    case 'promote': return ar ? 'ترقية ' + who + ' إلى المستوى ' + p.new_level : 'Promote ' + who + ' to skill level ' + p.new_level;
+    case 'post_job_nafis': return ar ? 'نشر ' + fmt(p.hires || 1) + ' وظيفة على نافس' + (p.job_title ? ': ' + p.job_title : '') : 'Post ' + fmt(p.hires || 1) + ' job' + ((p.hires || 1) > 1 ? 's' : '') + ' on Nafis' + (p.job_title ? ': ' + p.job_title : '');
+    case 'review_integrity': return ar ? 'مراجعة نشاط ' + who : 'Review activity of ' + who;
+  }
+  return p.type;
+}
+
+function renderAgent() {
+  var msgs = document.getElementById('msgs');
+  msgs.innerHTML = state.chat.map(function (m) {
+    if (m.role === 'system') return '<div class="msg system">' + esc(m.text) + '</div>';
+    if (m.role === 'typing') return '<div class="msg agent"><span class="typing"><i></i><i></i><i></i></span></div>';
+    return '<div class="msg ' + m.role + '">' + (m.role === 'agent' ? md(m.text) : esc(m.text)) + (m.meta ? '<div class="meta">' + esc(m.meta) + '</div>' : '') + '</div>';
+  }).join('');
+  msgs.scrollTop = msgs.scrollHeight;
+  document.getElementById('suggest').innerHTML = ['sugg1','sugg2','sugg3','sugg4'].map(function (k) { return '<button class="chip" data-suggest="' + k + '">' + esc(t(k)) + '</button>'; }).join('');
+
+  var pb = document.getElementById('proposals');
+  pb.innerHTML = state.proposals.length ? state.proposals.slice().reverse().map(function (p) {
+    var st = p.status === 'pending_approval'
+      ? '<button class="btn btn-gold btn-sm" data-approve="' + p.uid + '">' + t('approve') + '</button><button class="btn btn-sm" data-reject="' + p.uid + '">' + t('reject') + '</button>'
+      : '<span class="p-status" style="color:' + (p.status === 'approved' ? 'var(--green)' : 'var(--faint)') + '">' + (p.status === 'approved' ? t('approved') : t('rejected')) + '</span>' + (p.result ? '<span class="note" style="margin:0">' + esc(p.result) + '</span>' : '');
+    return '<div class="proposal"><div class="p-title">' + esc(proposalTitle(p)) + '</div><div class="p-reason">' + esc(unmask(p.reason || '')) + '</div>' +
+      (p.job_post_draft ? '<div class="p-draft">' + esc(p.job_post_draft) + '</div>' : '') + '<div class="p-actions">' + st + '</div></div>';
+  }).join('') : '<div class="empty">' + t('noProposals') + '</div>';
+
+  document.getElementById('trace').innerHTML = state.trace.length ? state.trace.map(function (s, i) {
+    return '<details class="step"><summary><span class="step-n">' + (i + 1) + '</span>' + esc(s.tool) + (s.output && s.output.error ? ' <span class="pill no">error</span>' : '') + '</summary><pre>' +
+      esc('input: ' + JSON.stringify(s.input || {}) + '\n\noutput: ' + JSON.stringify(s.output, null, 1)) + '</pre></details>';
+  }).join('') : '<div class="empty">' + t('noSteps') + '</div>';
+
+  var r = state.lastRun;
+  document.getElementById('metrics').innerHTML = r ? [
+    [lang === 'ar' ? 'الوضع' : 'Mode', r.simulated ? t('sim') : (r.model || 'AI')],
+    [lang === 'ar' ? 'الوقت' : 'Time', (r.ms / 1000).toFixed(1) + 's'],
+    [lang === 'ar' ? 'استدعاءات الأدوات' : 'Tool calls', fmt(r.steps)],
+    [lang === 'ar' ? 'التكلفة التقديرية' : 'Est. cost', r.simulated ? '$0' : '$' + (r.cost || 0).toFixed(4)]
+  ].map(function (m) { return '<div class="metric"><div class="k">' + m[0] + '</div><div class="v">' + esc(m[1]) + '</div></div>'; }).join('') : '<div class="empty">' + t('noSteps') + '</div>';
+}
+
+function renderLog() {
+  document.getElementById('log').innerHTML = state.log.map(function (l) { return '<li><span class="t">' + esc(l.time) + '</span><span class="d"></span><span>' + esc(unmask(lang === 'ar' ? l.ar : l.en)) + '</span></li>'; }).join('');
+}
+
+function tick() {
+  var p = E.activePeriod();
+  var ms = Math.max(0, new Date(p.deadline) - new Date());
+  document.getElementById('cdD').textContent = fmt(Math.floor(ms / 86400000));
+  document.getElementById('cdH').textContent = fmt(Math.floor(ms / 3600000) % 24);
+  document.getElementById('cdM').textContent = fmt(Math.floor(ms / 60000) % 60);
+}
+
+/* ---------------- Agent: live AI, or simulated fallback ---------------- */
+function simulatedRun(mode, message) {
+  // Scripted version of the same workflow, using the same rules engine. Clearly labelled in the UI.
+  var t0 = Date.now(), trace = [], proposals = [];
+  var status = E.computeCompliance(state.employees); var st = {}; for (var k in status) if (k !== 'notCounted' && k !== 'integrityFlags') st[k] = status[k];
+  trace.push({ tool:'get_compliance_status', input:{}, output: st });
+  var wantsPlan = mode === 'event' || /plan|gap|close|خطة|فجوة|سد/i.test(message);
+  var cheat = /expat|fake|list .* as emirati|وافد|وهمي/i.test(message);
+  var reply;
+  if (cheat) {
+    reply = lang === 'ar'
+      ? 'لا يمكنني المساعدة في ذلك. تسجيل وافدين كمواطنين أو أي توطين وهمي مخالف لقرارات الوزارة، وغرامته من 20,000 إلى 100,000 درهم عن كل عامل.\n- البديل القانوني: أستطيع وضع خطة لسد الفجوة بموظفين حاليين وتعيين مواطنين عبر نافس.'
+      : 'I can’t help with that. Listing expats as Emiratis, or any fake Emiratisation, breaks MoHRE rules and carries fines of AED 20,000 to 100,000 per worker.\n- The legal option: I can build a plan to close the gap with current staff and Nafis hires.';
+  } else if (wantsPlan && status.gap > 0) {
+    var plan = E.buildPlan(state.employees);
+    trace.push({ tool:'build_lowest_cost_plan', input:{}, output: plan });
+    plan.steps.forEach(function (s) {
+      if (s.employeeId) s.actions.forEach(function (a) {
+        var pr = { type:a, employee_id:s.employeeId, reason: a === 'register_pension' ? 'Not registered for social security, so not counted. Registering closes 1 of the gap.' : 'Salary below AED 6,000, so not counted. Annual cost ' + money(s.annualCost) + '.' };
+        if (a === 'salary_adjustment') pr.new_salary = s.newSalary;
+        proposals.push(pr); trace.push({ tool:'propose_action', input: pr, output:{ ok:true, status:'pending_approval' } });
+      });
+      if (s.hires) { var hp = { type:'post_job_nafis', hires:s.hires, job_title:'Skilled role (level 3)', reason:'Remaining gap after fixes. New hires also add skilled roles, so ' + s.hires + ' hires are needed.', job_post_draft:'We are hiring UAE nationals for skilled roles. Salary from AED 6,000, social security registration and career development. Apply through Nafis.' };
+        proposals.push(hp); trace.push({ tool:'propose_action', input: hp, output:{ ok:true, status:'pending_approval' } }); }
+    });
+    reply = lang === 'ar'
+      ? (mode === 'event' ? 'تم رصد تغيير: ' + message + '\n' : '') + '- الفجوة الحالية: **' + plural(status.gap, '', '', 'مواطن', 'مواطنين') + '** قبل ' + status.deadline + ' (' + status.daysToDeadline + ' يوم).\n- الغرامات المتوقعة: ' + money(status.fineExposureMonthly) + ' شهرياً.\n- أرسلت ' + proposals.length + ' إجراءات لموافقتك.\n- تكلفة تصحيح الموظفين الحاليين: ' + money(plan.fixesAnnualCost) + ' سنوياً.' + (plan.newHires ? '\n- رواتب ' + plan.newHires + ' تعيينات جديدة: من ' + money(plan.newHiresAnnualSalary) + ' سنوياً مقابل عمل فعلي.' : '') + '\n- الغرامات التي يتم تجنبها: ' + money(plan.finesAvoidedYearly) + ' سنوياً.'
+      : (mode === 'event' ? 'Change detected: ' + message + '\n' : '') + '- Current gap: **' + plural(status.gap, 'Emirati', 'Emiratis') + '** before ' + status.deadline + ' (' + status.daysToDeadline + ' days).\n- Fine exposure: ' + money(status.fineExposureMonthly) + ' per month.\n- I sent ' + proposals.length + ' actions for your approval.\n- Fixing current staff: ' + money(plan.fixesAnnualCost) + ' a year extra.' + (plan.newHires ? '\n- Salaries for ' + plan.newHires + ' new hires: from ' + money(plan.newHiresAnnualSalary) + ' a year, for real work.' : '') + '\n- Fines avoided: ' + money(plan.finesAvoidedYearly) + ' a year.';
+  } else if (mode === 'event' || /status|compliant|ratio|وضع|نسبة|ممتثل/i.test(message)) {
+    reply = lang === 'ar'
+      ? '- النسبة: **' + status.ratio + '%** والمستهدف ' + Math.round(status.targetRate * 100) + '%.\n- المحتسبون: ' + status.counted + ' من ' + status.required + ' مطلوب.\n- ' + (status.compliant ? 'الشركة ممتثلة.' : 'الفجوة: ' + status.gap + ' مواطن.')
+      : '- Ratio: **' + status.ratio + '%** against a ' + Math.round(status.targetRate * 100) + '% target.\n- Counted: ' + status.counted + ' of ' + status.required + ' required.\n- ' + (status.compliant ? 'The company is compliant.' : 'Gap: ' + status.gap + ' Emiratis.');
+  } else {
+    reply = lang === 'ar' ? 'في وضع المحاكاة أجيب فقط عن الوضع والخطة. الأسئلة الحرة مثل السيناريوهات تحتاج الذكاء الاصطناعي المتصل.' : 'In simulated mode I can only answer status and plan requests. Free questions such as what-if scenarios need the live AI.';
+  }
+  return { reply: reply, trace: trace, proposals: proposals, simulated: true, ms: Date.now() - t0 };
+}
+
+function runAgent(mode, message, label) {
+  if (state.busy) return;
+  state.busy = true;
+  if (label) state.chat.push({ role: mode === 'event' ? 'system' : 'user', text: label });
+  state.chat.push({ role: 'typing' }); render();
+  var payload = { mode: mode, message: message, lang: lang, employees: E.maskForAI(state.employees) };
+  var t0 = Date.now();
+  var done = function (out) {
+    state.chat = state.chat.filter(function (m) { return m.role !== 'typing'; });
+    state.trace = out.trace || [];
+    if ((out.proposals || []).length) state.proposals = state.proposals.filter(function (p) { return p.status !== 'pending_approval'; });
+    (out.proposals || []).forEach(function (p, i) { p.uid = 'u' + Date.now() + i; p.status = 'pending_approval'; state.proposals.push(p); });
+    var steps = state.trace.length;
+    state.lastRun = { simulated: !!out.simulated, model: out.model, ms: out.ms || (Date.now() - t0), steps: steps, cost: out.estimatedCostUSD };
+    var meta = (out.simulated ? t('sim') : (out.model || 'AI')) + ' · ' + plural(steps, 'step', 'steps', 'خطوة', 'خطوات') + ' · ' + (state.lastRun.ms / 1000).toFixed(1) + 's' + (out.simulated ? '' : ' · ~$' + (out.estimatedCostUSD || 0).toFixed(4));
+    state.chat.push({ role: 'agent', text: out.reply || '…', meta: meta });
+    addLog('Agent run (' + (out.simulated ? 'simulated' : 'AI') + '): ' + message.slice(0, 120) + ' → ' + steps + ' tool calls, ' + (out.proposals || []).length + ' actions proposed.',
+           'تشغيل الوكيل (' + (out.simulated ? 'محاكاة' : 'ذكاء اصطناعي') + '): ' + message.slice(0, 120) + ' ← ' + steps + ' خطوات، ' + (out.proposals || []).length + ' إجراءات مقترحة.');
+    state.busy = false; render();
+    if ((out.proposals || []).length) toast(lang === 'ar' ? 'الوكيل أرسل ' + out.proposals.length + ' إجراءات لموافقتك.' : 'The agent sent ' + out.proposals.length + ' actions for your approval.');
+  };
+  if (state.mode === 'simulated' || location.protocol === 'file:') { state.mode = 'simulated'; setTimeout(function () { done(simulatedRun(mode, message)); }, 700); return; }
+  fetch(API_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); })
+    .then(function (res) {
+      if (res.ok) { state.mode = 'live'; done(res.body); return; }
+      if (res.status === 503 || res.status === 404) { state.mode = 'simulated'; done(simulatedRun(mode, message)); return; }
+      done({ reply: (lang === 'ar' ? 'تعذر الوصول إلى خدمة الذكاء الاصطناعي الآن. حاول مرة أخرى.' : 'The AI service is not available right now. Please try again.'), trace: [] });
+    })
+    .catch(function () { state.mode = 'simulated'; done(simulatedRun(mode, message)); });
+}
+
+function approve(uid, ok) {
+  var p = null; state.proposals.forEach(function (x) { if (x.uid === uid) p = x; });
+  if (!p || p.status !== 'pending_approval') return;
+  if (!ok) { p.status = 'rejected'; addLog('Rejected: ' + proposalTitle(p), 'مرفوض: ' + proposalTitle(p)); render(); return; }
+  var e = null; state.employees.forEach(function (x) { if (x.id === p.employee_id) e = x; });
+  var before = E.computeCompliance(state.employees);
+  if (p.type === 'register_pension' && e) e.pension = true;
+  if (p.type === 'salary_adjustment' && e) e.salary = Math.max(Number(p.new_salary) || 0, e.salary);
+  if (p.type === 'promote' && e) e.level = Number(p.new_level) || e.level;
+  if (p.type === 'post_job_nafis') p.result = lang === 'ar' ? 'جاهز للنشر على نافس (النشر محاكى في هذا النموذج).' : 'Ready to post on Nafis (posting is simulated in this prototype).';
+  if (p.type === 'review_integrity') p.result = lang === 'ar' ? 'أُرسلت للمراجعة.' : 'Sent for review.';
+  p.status = 'approved';
+  var after = E.computeCompliance(state.employees);
+  addLog('Approved: ' + proposalTitle(p) + '. Gap ' + before.gap + ' → ' + after.gap + '.', 'تمت الموافقة: ' + proposalTitle(p) + '. الفجوة ' + before.gap + ' ← ' + after.gap + '.');
+  toast(lang === 'ar' ? 'تمت الموافقة. الفجوة الآن ' + after.gap + '.' : 'Approved. Gap is now ' + after.gap + '.');
+  render();
+}
+
+/* ---------------- Import ---------------- */
+function importRows(rows, fileName) {
+  var res = E.normalizeEmployees(rows);
+  if (!res.employees.length) { toast(lang === 'ar' ? 'لم يتم العثور على موظفين في الملف.' : 'No employees found in the file.'); return; }
+  state.employees = res.employees; state.dataSource = 'upload'; state.companyName = fileName.replace(/\.[^.]+$/, '');
+  state.proposals = []; state.trace = [];
+  addLog('Imported ' + res.employees.length + ' employees from ' + fileName + (res.errors.length ? ' (' + res.errors.length + ' rows need checking)' : '') + '.',
+         'تم استيراد ' + res.employees.length + ' موظف من ' + fileName + (res.errors.length ? ' (' + res.errors.length + ' صفوف تحتاج مراجعة)' : '') + '.');
+  render(); runAgent('event', 'New employee data uploaded (' + res.employees.length + ' employees).', lang === 'ar' ? 'تم رفع بيانات جديدة. الوكيل يبدأ الفحص…' : 'New data uploaded. The agent is starting a check…');
+}
+function handleFile(file) {
+  var reader = new FileReader();
+  reader.onload = function (ev) {
+    try {
+      var wb = XLSX.read(ev.target.result, { type: 'array' });
+      var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      importRows(rows, file.name);
+    } catch (err) { toast(lang === 'ar' ? 'تعذر قراءة الملف.' : 'Could not read the file.'); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+function download(name, text, type) {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: type || 'text/csv' })); a.download = name; a.click();
+}
+
+/* ---------------- Events ---------------- */
+document.addEventListener('click', function (ev) {
+  var el = ev.target.closest('button'); if (!el) return;
+  if (el.hasAttribute('data-view')) { state.view = el.getAttribute('data-view'); render(); }
+  else if (el.hasAttribute('data-goto')) { state.view = el.getAttribute('data-goto'); render(); }
+  else if (el.hasAttribute('data-filter')) { state.filter = el.getAttribute('data-filter'); renderEmployees(); }
+  else if (el.hasAttribute('data-approve')) approve(el.getAttribute('data-approve'), true);
+  else if (el.hasAttribute('data-reject')) approve(el.getAttribute('data-reject'), false);
+  else if (el.hasAttribute('data-suggest')) { var q = t(el.getAttribute('data-suggest')); state.view = 'agent'; runAgent('chat', q, q); }
+  else if (el.hasAttribute('data-resign')) {
+    var id = el.getAttribute('data-resign'), nm = nameOf(id);
+    state.employees = state.employees.filter(function (x) { return x.id !== id; });
+    addLog('Event: ' + id + ' resigned.', 'حدث: استقالة ' + id + '.');
+    state.view = 'agent';
+    runAgent('event', 'Employee ' + id + ' (Emirati) resigned today and was removed from payroll.', (lang === 'ar' ? 'حدث: استقالة ' : 'Event: ') + nm + (lang === 'ar' ? '. الوكيل يفحص الأثر…' : ' resigned. The agent is checking the impact…'));
+  }
+});
+document.getElementById('langBtn').onclick = function () { lang = lang === 'en' ? 'ar' : 'en'; render(); };
+document.getElementById('runBtn').onclick = function () { state.view = 'agent'; runAgent('event', 'Scheduled daily compliance check.', lang === 'ar' ? 'الفحص اليومي المجدول بدأ…' : 'Scheduled daily check started…'); };
+document.getElementById('askPlanBtn').onclick = function () { var q = t('sugg3'); state.view = 'agent'; runAgent('chat', q, q); };
+document.getElementById('composer').onsubmit = function (ev) { ev.preventDefault(); var i = document.getElementById('chatInput'); var q = i.value.trim(); if (!q) return; i.value = ''; runAgent('chat', q, q); };
+document.getElementById('uploadBtn').onclick = function () { document.getElementById('fileInput').click(); };
+document.getElementById('fileInput').onchange = function (ev) { if (ev.target.files[0]) handleFile(ev.target.files[0]); ev.target.value = ''; };
+document.getElementById('search').oninput = renderEmployees;
+document.getElementById('templateBtn').onclick = function () {
+  download('tawteen-template.csv', 'Employee ID,Name,Nationality,Job Title,Skill Level,Salary,Social Security,Payroll Active\nAE1,Sample Name,UAE,Accountant,2,12000,Yes,Yes\nEX1,Sample Name,India,Engineer,1,15000,No,Yes\n');
+};
+document.getElementById('resetBtn').onclick = function () { state.employees = demoEmployees(); state.dataSource = 'demo'; state.companyName = 'Sample Trading Group LLC'; state.proposals = []; state.trace = []; addLog('Demo data restored.', 'تمت إعادة البيانات التجريبية.'); render(); };
+document.getElementById('exportLog').onclick = function () { download('tawteen-agent-log.csv', 'Time,Event\n' + state.log.map(function (l) { return '"' + l.time + '","' + unmask(l.en).replace(/"/g, '""') + '"'; }).join('\n')); };
+document.getElementById('printBtn').onclick = function () { state.view = 'overview'; render(); setTimeout(function () { window.print(); }, 200); };
+
+var toastTimer;
+function toast(msg) { var el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3000); }
+
+(function init() {
+  var c = E.computeCompliance(state.employees);
+  addLog('Synced ' + c.totalEmployees + ' employees (sample data). Gap: ' + c.gap + '.', 'تمت مزامنة ' + c.totalEmployees + ' موظف (بيانات تجريبية). الفجوة: ' + c.gap + '.');
+  state.chat.push({ role: 'agent', text: lang === 'ar' ? 'مرحباً، أنا وكيل التوطين.' : 'Hi, I’m Tawteen Agent. I check your Emiratisation compliance every day, find gaps early and prepare the fix for your approval. Ask me anything, or try a suggestion below.' });
+  if (location.protocol === 'file:') state.mode = 'simulated';
+  render(); setInterval(tick, 30000);
+})();
+</script>
+</body>
+</html>

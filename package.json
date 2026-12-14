@@ -1,0 +1,8 @@
+{
+  "name": "tawteen-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tawteen Agent - AI agent for UAE Emiratisation compliance",
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node tests/test.js" }
+}
